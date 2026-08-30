@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ML Interactive Quiz</title>
+<style>
+:root{--green:#21c45b;--dark:#111827;--muted:#6b7280;--bg:#f6f7f9;--red:#ef4444;--yellow:#facc15}
+*{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--dark)}
+.wrap{max-width:900px;margin:auto;padding:28px 18px 50px}
+header{text-align:center;margin-bottom:22px} h1{margin:0 0 7px;font-size:32px} header p{margin:0;color:var(--muted)}
+.card{background:#fff;border-radius:18px;padding:24px;box-shadow:0 7px 28px #0000000b;margin-bottom:16px}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+button{border:0;border-radius:12px;padding:14px 16px;font-weight:700;font-size:15px;cursor:pointer}
+.mode{background:#eef0f3}.mode:hover{background:#e2e5e9}.primary{background:var(--dark);color:#fff}
+.hidden{display:none}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.badge{background:#eef0f3;border-radius:999px;padding:7px 11px;font-size:13px;font-weight:700}
+.score{font-weight:800}.bar{height:9px;background:#e8eaee;border-radius:20px;overflow:hidden;margin:15px 0 24px}.fill{height:100%;width:0;background:var(--green);transition:.25s}
+.q{font-size:21px;font-weight:750;line-height:1.45;margin:10px 0 20px}
+.opts{display:grid;gap:11px}.opt{text-align:left;background:#f5f6f8;border:2px solid transparent}.opt:hover:not(:disabled){border-color:#9ca3af}
+.opt.correct{background:#dcfce7;border-color:var(--green)} .opt.wrong{background:#fee2e2;border-color:var(--red)}
+.opt:disabled{cursor:default}.letter{display:inline-flex;width:30px;height:30px;border-radius:8px;align-items:center;justify-content:center;background:#fff;margin-right:9px;font-weight:900}
+.feedback{margin-top:16px;padding:13px 15px;border-radius:11px;font-weight:700}.good{background:#dcfce7}.bad{background:#fee2e2}
+.next{margin-top:14px;width:100%;background:var(--dark);color:white}.result{text-align:center}.bigscore{font-size:48px;font-weight:900;margin:12px}.mistakes{margin-top:20px;text-align:left}.mistake{padding:13px;border-left:4px solid var(--red);background:#fafafa;margin:9px 0;border-radius:7px}
+.small{font-size:13px;color:var(--muted)}
+@media(max-width:650px){.modes{grid-template-columns:1fr}.q{font-size:18px}.card{padding:18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>🧠 ML Interactive Quiz</h1><p>Lecture 4 & Lecture 5 • Random questions + shuffled choices</p></header>
+
+<div id="home" class="card">
+  <h2>Choose your quiz</h2>
+  <div class="modes">
+    <button class="mode" onclick="start('all')">📚 Both Lectures<br><span class="small">81 Questions</span></button>
+    <button class="mode" onclick="start('Lecture 4')">📘 Lecture 4<br><span class="small">50 Questions</span></button>
+    <button class="mode" onclick="start('Lecture 5')">📗 Lecture 5<br><span class="small">31 Questions</span></button>
+  </div>
+</div>
+  <div style="margin-top:14px;text-align:center">
+    <button class="primary" onclick="start('all')">🔀 Randomize & Start</button>
+  </div>
+</div>
+
+<div id="quiz" class="card hidden">
+  <div class="top"><span id="lecture" class="badge"></span><span class="score">Score: <span id="score">0</span></span></div>
+  <div class="bar"><div id="fill" class="fill"></div></div>
+  <div class="top"><span id="count" class="small"></span><span id="wrongCount" class="small">❌ Wrong: 0</span></div>
+  <div style="text-align:right;margin:8px 0">
+    <button class="mode" style="padding:8px 11px;font-size:13px" onclick="rerandomize()">🔀 New Random Order</button>
+  </div>
+  <div id="question" class="q"></div>
+  <div id="options" class="opts"></div>
+  <div id="feedback"></div>
+  <div id="nav" class="hidden" style="display:flex;gap:10px;margin-top:14px">
+      <button id="prev" class="primary" style="flex:1" onclick="prevQuestion()">← Previous</button>
+      <button id="next" class="next" style="flex:1;margin-top:0" onclick="nextQuestion()">Next Question →</button>
+    </div>
+</div>
+
+<div id="result" class="card result hidden"></div>
+</div>
+
+<script>
+const BANK = [{"id": "lecture4-1", "lecture": "Lecture 4", "original": 1, "question": "Which approach can be used to train a Linear Regression model directly by computing parameters?", "options": {"A": "Normal Equation", "B": "Decision Tree", "C": "K-Means", "D": "PCA"}, "answer": "A"}, {"id": "lecture4-2", "lecture": "Lecture 4", "original": 2, "question": "Gradient Descent trains a model by:", "options": {"A": "Iteratively updating parameters to minimize the cost function", "B": "Removing unnecessary features", "C": "Changing labels", "D": "Generating new data"}, "answer": "A"}, {"id": "lecture4-3", "lecture": "Lecture 4", "original": 3, "question": "The prediction equation of Linear Regression is based on:", "options": {"A": "Randomly selected values", "B": "Weighted sum of input features plus bias", "C": "Only feature scaling", "D": "Classification rules"}, "answer": "B"}, {"id": "lecture4-4", "lecture": "Lecture 4", "original": 4, "question": "In the Linear Regression equation, θ₀ represents:", "options": {"A": "The learning rate", "B": "The bias or intercept term", "C": "The number of features", "D": "The error value"}, "answer": "B"}, {"id": "lecture4-5", "lecture": "Lecture 4", "original": 5, "question": "The vectorized form of Linear Regression prediction is represented as:", "options": {"A": "hθ(x) = θ · x", "B": "hθ(x) = x + y", "C": "hθ(x) = θ / x", "D": "hθ(x) = x²"}, "answer": "A"}, {"id": "lecture4-6", "lecture": "Lecture 4", "original": 6, "question": "Training a Linear Regression model means finding parameters that:", "options": {"A": "Maximize the number of features", "B": "Minimize the cost function", "C": "Increase noise", "D": "Remove all samples"}, "answer": "B"}, {"id": "lecture4-7", "lecture": "Lecture 4", "original": 7, "question": "Which cost function is commonly minimized instead of RMSE because it gives the same result?", "options": {"A": "MSE", "B": "MAE", "C": "Accuracy", "D": "F1-score"}, "answer": "A"}, {"id": "lecture4-8", "lecture": "Lecture 4", "original": 8, "question": "The Normal Equation is used to:", "options": {"A": "Directly compute optimal model parameters", "B": "Normalize the dataset", "C": "Create clusters", "D": "Reduce dimensions"}, "answer": "A"}, {"id": "lecture4-9", "lecture": "Lecture 4", "original": 9, "question": "The Normal Equation formula is:", "options": {"A": "θ = (XᵀX)⁻¹Xᵀy", "B": "θ = X + y", "C": "θ = X − y", "D": "θ = X / y"}, "answer": "A"}, {"id": "lecture4-10", "lecture": "Lecture 4", "original": 10, "question": "One limitation of the Normal Equation is that it may fail when:", "options": {"A": "The dataset is small", "B": "The matrix is not invertible", "C": "The features are scaled", "D": "The model is trained"}, "answer": "B"}, {"id": "lecture4-11", "lecture": "Lecture 4", "original": 11, "question": "SVD is mainly used to compute:", "options": {"A": "The learning rate", "B": "The pseudoinverse of X", "C": "The accuracy", "D": "The labels"}, "answer": "B"}, {"id": "lecture4-12", "lecture": "Lecture 4", "original": 12, "question": "The computational complexity of matrix inversion in the Normal Equation is approximately:", "options": {"A": "O(n²·⁴) to O(n³)", "B": "O(1)", "C": "O(log n)", "D": "O(n)"}, "answer": "A"}, {"id": "lecture4-13", "lecture": "Lecture 4", "original": 13, "question": "Scikit-Learn LinearRegression uses which approach internally?", "options": {"A": "SVD decomposition", "B": "K-Means", "C": "Gradient Boosting", "D": "PCA"}, "answer": "A"}, {"id": "lecture4-14", "lecture": "Lecture 4", "original": 14, "question": "The main goal of Gradient Descent is to:", "options": {"A": "Minimize training error", "B": "Increase cost function", "C": "Reduce number of samples", "D": "Change labels"}, "answer": "A"}, {"id": "lecture4-15", "lecture": "Lecture 4", "original": 15, "question": "Gradient Descent updates parameters based on:", "options": {"A": "The gradient of the cost function", "B": "The number of classes", "C": "The dataset size", "D": "The test accuracy"}, "answer": "A"}, {"id": "lecture4-16", "lecture": "Lecture 4", "original": 16, "question": "The learning rate controls:", "options": {"A": "The size of parameter update steps", "B": "The number of features", "C": "The dataset labels", "D": "The model type"}, "answer": "A"}, {"id": "lecture4-17", "lecture": "Lecture 4", "original": 17, "question": "If the learning rate is too small, Gradient Descent will:", "options": {"A": "Converge very slowly", "B": "Always diverge", "C": "Ignore the data", "D": "Overfit immediately"}, "answer": "A"}, {"id": "lecture4-18", "lecture": "Lecture 4", "original": 18, "question": "If the learning rate is too large, Gradient Descent may:", "options": {"A": "Overshoot the minimum", "B": "Never update parameters", "C": "Stop before training", "D": "Reduce features"}, "answer": "A"}, {"id": "lecture4-19", "lecture": "Lecture 4", "original": 19, "question": "The MSE cost function in Linear Regression is:", "options": {"A": "A convex function", "B": "A classification function", "C": "A random function", "D": "A clustering function"}, "answer": "A"}, {"id": "lecture4-20", "lecture": "Lecture 4", "original": 20, "question": "A convex function helps Gradient Descent because it:", "options": {"A": "Has a global minimum", "B": "Has many labels", "C": "Requires no data", "D": "Cannot be optimized"}, "answer": "A"}, {"id": "lecture4-21", "lecture": "Lecture 4", "original": 21, "question": "Feature scaling is important in Gradient Descent because:", "options": {"A": "It improves optimization performance", "B": "Datasets become smaller", "C": "It removes labels", "D": "It increases noise"}, "answer": "A"}, {"id": "lecture4-22", "lecture": "Lecture 4", "original": 22, "question": "Batch Gradient Descent computes gradients using:", "options": {"A": "The entire training dataset", "B": "One random sample", "C": "Only test data", "D": "No data"}, "answer": "A"}, {"id": "lecture4-23", "lecture": "Lecture 4", "original": 23, "question": "A disadvantage of Batch Gradient Descent is:", "options": {"A": "It is slow for large datasets", "B": "It cannot minimize errors", "C": "It does not use gradients", "D": "It requires labels only"}, "answer": "A"}, {"id": "lecture4-24", "lecture": "Lecture 4", "original": 24, "question": "The gradient vector contains:", "options": {"A": "Partial derivatives for model parameters", "B": "Input features only", "C": "Predicted labels", "D": "Training examples"}, "answer": "A"}, {"id": "lecture4-25", "lecture": "Lecture 4", "original": 25, "question": "The update rule in Gradient Descent moves parameters in the direction:", "options": {"A": "Opposite direction of the gradient", "B": "Same direction as the gradient", "C": "Random direction", "D": "No direction"}, "answer": "A"}, {"id": "lecture4-26", "lecture": "Lecture 4", "original": 26, "question": "Stochastic Gradient Descent (SGD) updates parameters using:", "options": {"A": "A single random training instance", "B": "The complete dataset", "C": "The test set only", "D": "No samples"}, "answer": "A"}, {"id": "lecture4-27", "lecture": "Lecture 4", "original": 27, "question": "The main advantage of SGD compared with Batch Gradient Descent is:", "options": {"A": "It is faster and requires less memory", "B": "It always finds the exact minimum", "C": "It does not need a cost function", "D": "It only works for classification"}, "answer": "A"}, {"id": "lecture4-28", "lecture": "Lecture 4", "original": 28, "question": "SGD is suitable for very large datasets because:", "options": {"A": "Only one instance needs to be processed at a time", "B": "It removes features automatically", "C": "It does not update parameters", "D": "It avoids training"}, "answer": "A"}, {"id": "lecture4-29", "lecture": "Lecture 4", "original": 29, "question": "A drawback of SGD is that it:", "options": {"A": "Never completely settles at the minimum", "B": "Cannot work with Linear Regression", "C": "Requires all data in memory", "D": "Does not use gradients"}, "answer": "A"}, {"id": "lecture4-30", "lecture": "Lecture 4", "original": 30, "question": "The randomness in SGD helps the algorithm to:", "options": {"A": "Escape from local optima", "B": "Increase the cost function", "C": "Remove the training data", "D": "Stop learning"}, "answer": "A"}, {"id": "lecture4-31", "lecture": "Lecture 4", "original": 31, "question": "Reducing the learning rate gradually during SGD is known as:", "options": {"A": "Simulated Annealing", "B": "Feature Scaling", "C": "Regularization", "D": "Normalization"}, "answer": "A"}, {"id": "lecture4-32", "lecture": "Lecture 4", "original": 32, "question": "The function that determines the learning rate at each iteration is called:", "options": {"A": "Learning schedule", "B": "Cost function", "C": "Hypothesis function", "D": "Activation function"}, "answer": "A"}, {"id": "lecture4-33", "lecture": "Lecture 4", "original": 33, "question": "For SGD training, training instances should ideally be:", "options": {"A": "IID (Independent and Identically Distributed)", "B": "Sorted by labels", "C": "Duplicated", "D": "Removed"}, "answer": "A"}, {"id": "lecture4-34", "lecture": "Lecture 4", "original": 34, "question": "A common method to make SGD data IID is:", "options": {"A": "Shuffle the training instances", "B": "Remove features", "C": "Increase labels", "D": "Reduce samples"}, "answer": "A"}, {"id": "lecture4-35", "lecture": "Lecture 4", "original": 35, "question": "Mini-batch Gradient Descent computes gradients using:", "options": {"A": "Small random groups of instances", "B": "All training data", "C": "A single instance", "D": "Test data only"}, "answer": "A"}, {"id": "lecture4-36", "lecture": "Lecture 4", "original": 36, "question": "Compared with SGD, Mini-batch Gradient Descent usually:", "options": {"A": "Stays closer to the minimum", "B": "Uses more randomness", "C": "Requires no data", "D": "Is always slower"}, "answer": "A"}, {"id": "lecture4-37", "lecture": "Lecture 4", "original": 37, "question": "A mini-batch is defined as:", "options": {"A": "A small subset of training examples", "B": "A complete dataset", "C": "A test sample", "D": "A feature vector only"}, "answer": "A"}, {"id": "lecture4-38", "lecture": "Lecture 4", "original": 38, "question": "When the number of features becomes very large, which method is usually preferred?", "options": {"A": "Gradient Descent", "B": "Normal Equation", "C": "Manual calculation", "D": "K-Means"}, "answer": "A"}, {"id": "lecture4-39", "lecture": "Lecture 4", "original": 39, "question": "Predictions after training a Linear Regression model are:", "options": {"A": "Computationally fast", "B": "Always inaccurate", "C": "Impossible", "D": "Require retraining"}, "answer": "A"}, {"id": "lecture4-40", "lecture": "Lecture 4", "original": 40, "question": "The hypothesis function in Linear Regression represents:", "options": {"A": "The prediction function", "B": "The dataset", "C": "The optimizer", "D": "The learning rate"}, "answer": "A"}, {"id": "lecture4-41", "lecture": "Lecture 4", "original": 41, "question": "The Normal Equation provides:", "options": {"A": "A closed-form solution for parameters", "B": "Random parameter values", "C": "Classification results", "D": "Feature extraction"}, "answer": "A"}, {"id": "lecture4-42", "lecture": "Lecture 4", "original": 42, "question": "The pseudoinverse used in Linear Regression is computed using:", "options": {"A": "SVD", "B": "Matrix multiplication", "C": "KNN", "D": "PCA only"}, "answer": "A"}, {"id": "lecture4-43", "lecture": "Lecture 4", "original": 43, "question": "The Normal Equation may have problems when:", "options": {"A": "Features are redundant", "B": "Features are scaled", "C": "Data is normalized", "D": "Labels are correct"}, "answer": "A"}, {"id": "lecture4-44", "lecture": "Lecture 4", "original": 44, "question": "The gradient indicates the direction of:", "options": {"A": "Maximum increase of the cost function", "B": "Minimum dataset size", "C": "Model accuracy", "D": "Feature importance"}, "answer": "A"}, {"id": "lecture4-45", "lecture": "Lecture 4", "original": 45, "question": "To minimize the cost function using Gradient Descent, parameters should move:", "options": {"A": "In the opposite direction of the gradient", "B": "In the gradient direction", "C": "Randomly", "D": "Without updating"}, "answer": "A"}, {"id": "lecture4-46", "lecture": "Lecture 4", "original": 46, "question": "The learning rate is considered a:", "options": {"A": "Hyperparameter", "B": "Feature", "C": "Label", "D": "Output"}, "answer": "A"}, {"id": "lecture4-47", "lecture": "Lecture 4", "original": 47, "question": "The parameters θ in Linear Regression represent:", "options": {"A": "Weights and bias", "B": "Only input values", "C": "Training samples", "D": "Labels"}, "answer": "A"}, {"id": "lecture4-48", "lecture": "Lecture 4", "original": 48, "question": "The dot product θ · x in Linear Regression produces:", "options": {"A": "The predicted value", "B": "Feature scaling", "C": "The learning rate", "D": "The cost function"}, "answer": "A"}, {"id": "lecture4-49", "lecture": "Lecture 4", "original": 49, "question": "Choosing a suitable training algorithm helps to:", "options": {"A": "Improve model training and debugging", "B": "Remove the need for data", "C": "Guarantee perfect accuracy", "D": "Avoid evaluation"}, "answer": "A"}, {"id": "lecture4-50", "lecture": "Lecture 4", "original": 50, "question": "The main purpose of minimizing a cost function is to:", "options": {"A": "Find parameters that fit the data best", "B": "Increase prediction errors", "C": "Add more features", "D": "Change labels"}, "answer": "A"}, {"id": "lecture5-1", "lecture": "Lecture 5", "original": 1, "question": "Polynomial Regression is mainly used when the data:", "options": {"A": "Has a nonlinear relationship", "B": "Cannot contain noise", "C": "Has only one feature", "D": "Is already classified"}, "answer": "A"}, {"id": "lecture5-2", "lecture": "Lecture 5", "original": 2, "question": "Polynomial Regression works by:", "options": {"A": "Changing regression into clustering", "B": "Adding polynomial features before training a linear model", "C": "Removing all features", "D": "Using only categorical variables"}, "answer": "A"}, {"id": "lecture5-3", "lecture": "Lecture 5", "original": 3, "question": "Polynomial Features allows a model to:", "options": {"A": "Find relationships between features", "B": "Remove target values", "C": "Reduce training samples", "D": "Stop overfitting automatically"}, "answer": "A"}, {"id": "lecture5-4", "lecture": "Lecture 5", "original": 4, "question": "A straight-line model performs poorly on nonlinear data because:", "options": {"A": "It cannot capture nonlinear relationships", "B": "It always has high variance", "C": "It removes noise completely", "D": "It requires no training"}, "answer": "A"}, {"id": "lecture5-5", "lecture": "Lecture 5", "original": 5, "question": "A high-degree Polynomial Regression model usually suffers from:", "options": {"A": "Overfitting", "B": "Underfitting", "C": "Feature scaling", "D": "Data normalization"}, "answer": "A"}, {"id": "lecture5-6", "lecture": "Lecture 5", "original": 6, "question": "A model that performs well on training data but poorly on validation data is:", "options": {"A": "Overfitting", "B": "Underfitting", "C": "Balanced learning", "D": "High bias"}, "answer": "A"}, {"id": "lecture5-7", "lecture": "Lecture 5", "original": 7, "question": "If a model performs poorly on both training and validation data, it is:", "options": {"A": "Underfitting", "B": "Overfitting", "C": "Perfect fitting", "D": "High variance"}, "answer": "A"}, {"id": "lecture5-8", "lecture": "Lecture 5", "original": 8, "question": "Learning curves show model performance as a function of:", "options": {"A": "Training set size", "B": "Number of classes", "C": "Learning rate only", "D": "Number of layers"}, "answer": "A"}, {"id": "lecture5-9", "lecture": "Lecture 5", "original": 9, "question": "To reduce overfitting in a high-degree polynomial model, one possible solution is:", "options": {"A": "Increase training data", "B": "Remove validation data", "C": "Increase model complexity", "D": "Add noise"}, "answer": "A"}, {"id": "lecture5-10", "lecture": "Lecture 5", "original": 10, "question": "High bias is usually associated with:", "options": {"A": "Underfitting", "B": "Overfitting", "C": "High accuracy", "D": "Feature selection"}, "answer": "A"}, {"id": "lecture5-11", "lecture": "Lecture 5", "original": 11, "question": "High variance occurs when a model is:", "options": {"A": "Very sensitive to training data variations", "B": "Too simple", "C": "Unable to learn patterns", "D": "Highly regularized"}, "answer": "A"}, {"id": "lecture5-12", "lecture": "Lecture 5", "original": 12, "question": "Increasing model complexity usually:", "options": {"A": "Increases variance and decreases bias", "B": "Decreases variance and increases bias", "C": "Removes all errors", "D": "Keeps both unchanged"}, "answer": "A"}, {"id": "lecture5-13", "lecture": "Lecture 5", "original": 13, "question": "The main purpose of regularization is to:", "options": {"A": "Reduce overfitting", "B": "Increase training error only", "C": "Add more features", "D": "Remove the target variable"}, "answer": "A"}, {"id": "lecture5-14", "lecture": "Lecture 5", "original": 14, "question": "Linear model regularization is usually achieved by:", "options": {"A": "Constraining model weights", "B": "Increasing data noise", "C": "Removing labels", "D": "Changing output classes"}, "answer": "A"}, {"id": "lecture5-15", "lecture": "Lecture 5", "original": 15, "question": "Ridge Regression adds a penalty based on:", "options": {"A": "L2 norm of weights", "B": "L1 norm of weights", "C": "Accuracy", "D": "F1-score"}, "answer": "A"}, {"id": "lecture5-16", "lecture": "Lecture 5", "original": 16, "question": "The Ridge regularization parameter α controls:", "options": {"A": "The strength of regularization", "B": "The number of features", "C": "The training labels", "D": "The dataset size"}, "answer": "A"}, {"id": "lecture5-17", "lecture": "Lecture 5", "original": 17, "question": "When α = 0 in Ridge Regression, the model becomes:", "options": {"A": "Linear Regression", "B": "Logistic Regression", "C": "Lasso Regression", "D": "Softmax Regression"}, "answer": "A"}, {"id": "lecture5-18", "lecture": "Lecture 5", "original": 18, "question": "When α becomes very large in Ridge Regression:", "options": {"A": "Weights become close to zero", "B": "All features are removed", "C": "The model becomes nonlinear", "D": "The cost function disappears"}, "answer": "A"}, {"id": "lecture5-19", "lecture": "Lecture 5", "original": 19, "question": "Ridge Regression does not regularize:", "options": {"A": "The bias term θ₀", "B": "The weights", "C": "The input features", "D": "The target values"}, "answer": "A"}, {"id": "lecture5-20", "lecture": "Lecture 5", "original": 20, "question": "Before applying Ridge Regression, it is important to:", "options": {"A": "Scale the features", "B": "Remove all samples", "C": "Increase noise", "D": "Change labels"}, "answer": "A"}, {"id": "lecture5-21", "lecture": "Lecture 5", "original": 21, "question": "Lasso Regression uses which regularization norm?", "options": {"A": "L1 norm", "B": "L2 norm", "C": "L3 norm", "D": "No norm"}, "answer": "A"}, {"id": "lecture5-22", "lecture": "Lecture 5", "original": 22, "question": "A key advantage of Lasso Regression is that it:", "options": {"A": "Can set some weights to zero", "B": "Always increases complexity", "C": "Removes the bias term", "D": "Requires no training"}, "answer": "A"}, {"id": "lecture5-23", "lecture": "Lecture 5", "original": 23, "question": "Lasso Regression produces a sparse model because:", "options": {"A": "Many feature weights become zero", "B": "All features become equal", "C": "Weights become infinite", "D": "No features are used"}, "answer": "A"}, {"id": "lecture5-24", "lecture": "Lecture 5", "original": 24, "question": "Elastic Net combines:", "options": {"A": "Ridge and Lasso regularization", "B": "Linear and Logistic Regression", "C": "PCA and Clustering", "D": "Training and Testing"}, "answer": "A"}, {"id": "lecture5-25", "lecture": "Lecture 5", "original": 25, "question": "When r = 0 in Elastic Net, it becomes equivalent to:", "options": {"A": "Ridge Regression", "B": "Lasso Regression", "C": "Logistic Regression", "D": "Polynomial Regression"}, "answer": "A"}, {"id": "lecture5-26", "lecture": "Lecture 5", "original": 26, "question": "Elastic Net is preferred over Lasso when:", "options": {"A": "The model has no features", "B": "Features are highly correlated or features are more than samples", "C": "The learning rate is zero", "D": "The data is always linear"}, "answer": "B"}, {"id": "lecture5-27", "lecture": "Lecture 5", "original": 27, "question": "Early Stopping works by:", "options": {"A": "Increasing training epochs forever", "B": "Removing validation data", "C": "Stopping training when validation error reaches minimum", "D": "Adding more features"}, "answer": "C"}, {"id": "lecture5-28", "lecture": "Lecture 5", "original": 28, "question": "Early Stopping is mainly used to prevent:", "options": {"A": "Feature scaling", "B": "High bias", "C": "Overfitting", "D": "Underfitting"}, "answer": "C"}, {"id": "lecture5-29", "lecture": "Lecture 5", "original": 29, "question": "Logistic Regression is mainly used for:", "options": {"A": "Binary classification", "B": "Clustering", "C": "Regression only", "D": "Dimensionality reduction"}, "answer": "A"}, {"id": "lecture5-30", "lecture": "Lecture 5", "original": 30, "question": "Logistic Regression estimates:", "options": {"A": "Number of clusters", "B": "Feature importance only", "C": "Probability of belonging to a class", "D": "Exact continuous values only"}, "answer": "C"}, {"id": "lecture5-31", "lecture": "Lecture 5", "original": 31, "question": "The output of Logistic Regression is obtained using:", "options": {"A": "Linear function", "B": "Sigmoid function", "C": "Softmax only", "D": "ReLU function"}, "answer": "B"}];
+let quiz=[], idx=0, score=0, wrong=0, mistakes=[], answered=[];
+
+function shuffle(a){
+  a=[...a];
+  for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  return a;
+}
+function start(mode){
+  quiz = shuffle(mode==='all'?BANK:BANK.filter(x=>x.lecture===mode)).map(x=>{
+    let opts=shuffle(Object.entries(x.options).map(([k,v])=>({text:v,correct:k===x.answer})));
+    return {...x,opts};
+  });
+  idx=score=wrong=0; mistakes=[]; answered=[];
+  document.getElementById('home').classList.add('hidden');
+  document.getElementById('result').classList.add('hidden');
+  document.getElementById('quiz').classList.remove('hidden');
+  render();
+}
+function render(){
+  const q=quiz[idx];
+  document.getElementById('lecture').textContent=q.lecture;
+  document.getElementById('score').textContent=score;
+  document.getElementById('wrongCount').textContent='❌ Wrong: '+wrong;
+  document.getElementById('count').textContent=`Question ${idx+1} / ${quiz.length}`;
+  document.getElementById('fill').style.width=((idx)/quiz.length*100)+'%';
+  document.getElementById('question').textContent=q.question;
+  const box=document.getElementById('options'); box.innerHTML='';
+  q.opts.forEach((o,i)=>{
+    const b=document.createElement('button'); b.className='opt';
+    b.innerHTML=`<span class="letter">${String.fromCharCode(65+i)}</span>${o.text}`;
+    b.onclick=()=>answer(i,b);
+    box.appendChild(b);
+  });
+  document.getElementById('feedback').className='';
+  document.getElementById('feedback').textContent='';
+  document.getElementById('nav').classList.toggle('hidden', !answered[idx]);
+  document.getElementById('prev').disabled = idx === 0;
+  if(answered[idx]) restoreAnswer();
+}
+function answer(i,clicked){
+  if(answered[idx]) return;
+  const q=quiz[idx], buttons=[...document.querySelectorAll('.opt')];
+  buttons.forEach(b=>b.disabled=true);
+  const correct=q.opts.findIndex(o=>o.correct);
+  answered[idx]={chosen:i,correct:correct};
+  buttons[correct].classList.add('correct');
+  if(i===correct){
+    score++; clicked.classList.add('correct');
+    feedback('✅ Correct!','good');
+  }else{
+    wrong++; clicked.classList.add('wrong');
+    feedback(`❌ Wrong! Correct answer: ${String.fromCharCode(65+correct)}`, 'bad');
+    mistakes.push({q:q.question, correct:q.opts[correct].text, chosen:q.opts[i].text});
+  }
+  document.getElementById('score').textContent=score;
+  document.getElementById('wrongCount').textContent='❌ Wrong: '+wrong;
+  document.getElementById('nav').classList.remove('hidden');
+  document.getElementById('prev').disabled = idx === 0;
+}
+function feedback(t,c){let f=document.getElementById('feedback');f.textContent=t;f.className='feedback '+c}
+function nextQuestion(){
+  idx++;
+  if(idx>=quiz.length) finish(); else render();
+}
+function restoreAnswer(){
+  const a=answered[idx], q=quiz[idx], buttons=[...document.querySelectorAll('.opt')];
+  if(!a) return;
+  buttons.forEach(b=>b.disabled=true);
+  buttons[a.correct].classList.add('correct');
+  if(a.chosen===a.correct){
+    buttons[a.chosen].classList.add('correct');
+    feedback('✅ Correct!','good');
+  }else{
+    buttons[a.chosen].classList.add('wrong');
+    feedback(`❌ Wrong! Correct answer: ${String.fromCharCode(65+a.correct)}`, 'bad');
+  }
+}
+function prevQuestion(){
+  if(idx>0){ idx--; render(); }
+}
+function rerandomize(){
+  const mode = quiz.length===50 ? 'Lecture 4' : quiz.length===31 ? 'Lecture 5' : 'all';
+  start(mode);
+}
+document.addEventListener('keydown', e=>{
+  if(document.getElementById('quiz').classList.contains('hidden')) return;
+  if(e.key==='ArrowRight' && answered[idx]) nextQuestion();
+  if(e.key==='ArrowLeft' && idx>0) prevQuestion();
+});
+function finish(){
+  document.getElementById('quiz').classList.add('hidden');
+  const pct=Math.round(score/quiz.length*100);
+  let html=`<h2>🎉 Quiz Complete!</h2><div class="bigscore">${score} / ${quiz.length}</div><p><b>${pct}%</b> correct</p>`;
+  if(mistakes.length){
+    html+=`<div class="mistakes"><h3>❌ Wrong Answers</h3>`;
+    mistakes.forEach((m,n)=>html+=`<div class="mistake"><b>${n+1}. ${esc(m.q)}</b><br><span class="small">Correct: ${esc(m.correct)}</span></div>`);
+    html+='</div>';
+  }else html+='<p>🔥 Perfect score! No wrong answers.</p>';
+  html+=`<br><button class="primary" onclick="location.reload()">↩ Back to Quiz Menu</button>`;
+  document.getElementById('result').innerHTML=html;
+  document.getElementById('result').classList.remove('hidden');
+}
+function esc(s){return s.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+</script>
+</body>
+</html>
